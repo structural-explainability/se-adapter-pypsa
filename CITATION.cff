@@ -1,0 +1,40 @@
+# ============================================================
+# CITATION.cff (How to cite this project)
+# ============================================================
+# REQ: Professional open projects SHOULD include this file.
+# USAGE: See https://citation-file-format.github.io/ for details.
+# check with:
+# uvx cffconvert --validate
+
+cff-version: "1.2.0"
+message: "If you use this work, please cite it using the metadata in CITATION.cff."
+type: software
+
+title: "Structural Explainability Adapter for PyPSA"
+version: "0.1.0"
+date-released: "2026-12-20"
+
+authors:
+  - family-names: Case
+    given-names: Denise M.
+    orcid: "https://orcid.org/0000-0001-6165-7389"
+    affiliation: "Northwest Missouri State University, School of Computer Science and Information Systems, Maryville, MO, USA"
+
+repository-code: "https://github.com/structural-explainability/se-adapter-pypsa"
+url: "https://github.com/structural-explainability/se-adapter-pypsa"
+license: MIT
+
+abstract: >
+  Inspect synthetic PyPSA networks and compare storage investment decisions.
+  Preserve native networks, optimization problems, and solver verdicts
+  alongside derived comparisons and their interpretation limits.
+
+# REQ: Same keywords as pyproject.toml, alphabetical, no duplicates.
+keywords:
+  - energy-systems
+  - optimization
+  - provenance
+  - pypsa
+  - reproducibility
+  - scenario-analysis
+  - structural-explainability

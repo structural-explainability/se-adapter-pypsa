@@ -1,0 +1,81 @@
+"""Check native evidence, energy balances, and paired decisions."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+import pypsa
+import pytest
+
+from se_adapter_pypsa import (
+    Scenario,
+    adapter,
+    build_network,
+    inspect_network,
+    main,
+    run_experiment,
+)
+
+
+def test_inspection_is_independent() -> None:
+    case = Scenario("custom", 48, 7)
+    n = build_network(case)
+    n.generators.at["coal", "p_nom"] = 1
+    other = inspect_network(build_network(case))["components"]
+    assert other["Generator"]["static"]["coal"]["p_nom"] == 50
+    assert other["Generator"]["static"]["gas"]["marginal_cost"] == 48
+    assert other["StorageUnit"]["static"]["battery"]["p_nom"] == 7
+    assert other["Generator"]["units"]["p_nom"] == "MW"
+
+
+def test_experiment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    output = tmp_path / "experiment"
+    monkeypatch.setattr(sys, "argv", ["se-adapter-pypsa", str(output)])
+    assert main() == 0
+    evidence = json.loads((output / "evidence.json").read_text(encoding="utf-8"))
+    runs = evidence["runs"]
+    assert len(runs) == 4
+    for run in runs:
+        assert (run["status"], run["termination"]) == ("ok", "optimal")
+        folder = output / run["scenario"]["name"]
+        for name, digest in run["sha256"].items():
+            assert sha256((folder / name).read_bytes()).hexdigest() == digest
+        n = pypsa.Network(folder / "solution.nc")
+        native = run["native"]
+        assert n.objective == pytest.approx(native["objective_usd"])
+        assert n.generators_t.p["coal"].tolist() == pytest.approx(
+            native["generation_mw"]["coal"]
+        )
+        assert max(native["generation_mw"]["coal"]) <= 50
+        assert max(native["generation_mw"]["gas"]) <= 40
+        # OBS: PyPSA omits all-default series from NetCDF (zero capacity).
+        storage = n.storage_units_t.p.sum(axis=1)
+        assert storage.tolist() == pytest.approx(native["battery_net_mw"])
+        supply = n.generators_t.p.sum(axis=1) + storage
+        assert supply.tolist() == pytest.approx([30, 80, 30, 80])
+        assert set(run["structure"]["constraints"]["Bus-nodal_balance"]) == {
+            "Generator-p",
+            "StorageUnit-p_dispatch",
+            "StorageUnit-p_store",
+        }
+    assert runs[1]["native"]["battery_energy_mwh"] == pytest.approx([18, 0, 18, 0])
+    expensive, cheap, gas, both = evidence["comparisons"]
+    assert expensive["changes"] == cheap["changes"] == {"battery_mw": [0, 20]}
+    assert expensive["derived"]["net_saving_usd"] == pytest.approx(792)
+    assert cheap["derived"]["net_saving_usd"] == pytest.approx(-666)
+    assert gas["changes"] == {"gas_cost": [80, 35]}
+    assert len(both["changes"]) == 2
+    with pytest.raises(FileExistsError):
+        run_experiment(output)
+
+
+def test_infeasible_has_no_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(adapter, "DEMAND", (500,))
+    run = adapter._run(adapter.CASES[0], tmp_path)
+    assert run["termination"] == "infeasible"
+    assert run["native"] is None
+    assert "solution.nc" not in run["sha256"]
+    assert adapter._compare(run, run)["derived"] is None

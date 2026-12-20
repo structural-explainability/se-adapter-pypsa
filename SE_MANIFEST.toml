@@ -1,0 +1,90 @@
+# ============================================================
+# SE_MANIFEST.toml (Repository Declaration)
+# ============================================================
+# validate with:
+# uvx se-manifest-schema validate-manifest --strict
+
+schema = "se-manifest-schema"
+schema_version = "0.6.1"
+schema_url = "https://raw.githubusercontent.com/structural-explainability/se-manifest-schema/main/manifest-schema.toml"
+
+# === Framework Context ===
+
+[meta]
+framework = "Structural Explainability"
+framework_url = "https://github.com/structural-explainability"
+purpose = "Declares this repository's role in the Structural Explainability ecosystem."
+
+# === Repository Identity ===
+
+[repository]
+organization = "structural-explainability"
+name = "se-adapter-pypsa"
+class = "adapter"
+kind = "engineering"
+since = "2026"
+status = "active"
+summary = "Inspect PyPSA networks and compare storage decisions across synthetic scenarios."
+
+# === Layer Position ===
+
+[layer]
+role = "adapter"
+space = "engineering"
+
+# === Dependency Declarations ===
+
+[depends]
+required = []
+optional = []
+
+# === Provided Artifacts ===
+
+[provides]
+artifacts = ["pypsa-adapter", "native-networks", "scenario-evidence"]
+
+# === Scope ===
+
+[scope]
+includes = [
+    "native network inspection and synthetic dispatch optimization",
+    "preservation of inputs, constraints, and solved networks",
+    "paired comparisons of declared scenarios",
+]
+excludes = [
+    "proprietary equipment models",
+    "universal investment claims",
+    "visualization",
+]
+
+# === Compatibility ===
+
+[compatibility]
+constitution = "main"
+kernel = "main"
+
+# === Validation ===
+
+[validation]
+entrypoint = "none"
+
+# === Naming ===
+
+[naming]
+pattern = "se-adapter-{standard}"
+
+# === Governance ===
+
+[governance]
+authority = "structural-explainability"
+
+# === Citation ===
+
+[citation]
+cff = "CITATION.cff"
+preferred = "CITATION.cff"
+
+# === Traceability ===
+
+[traceability]
+identifier_map = "none"
