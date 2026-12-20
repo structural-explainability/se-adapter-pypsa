@@ -1,10 +1,18 @@
 # PyPSA Adapter
 
+The PyPSA adapter supports structural investigations of power system models,
+assumptions, constraints, scenarios, and analytical results.
+
+It preserves native model artifacts and exposes structured evidence
+for prospective Structural Explainability.
+
+## Initial Experiment
+
 The experiment asks whether installing a fixed battery lowers total cost under two gas prices.
 The [example](https://github.com/structural-explainability/se-adapter-pypsa/tree/main/examples)
 traces the decision through independent dispatch problems.
 
-## Assumptions
+### Assumptions
 
 Four consecutive one-hour snapshots have demand of 30, 80, 30, and 80 MW on one bus.
 Coal can supply 50 MW at USD 20/MWh.
@@ -85,12 +93,12 @@ Inspection leaves the original file untouched.
 The experiment runner builds its own networks and assumes a single time axis.
 The inventory is a table projection and does not guarantee lossless representation of custom types or multi-index networks.
 
-## Compatibility with equipment studies
+## Potential Compatibility with CQIM and Vista
 
 EPRI describes how [CQIM relates coal quality to equipment performance, availability, and cost](https://restservice.epri.com/publicdownload/000000000001000560/0/Product#page=98).
 [The Vista study, Appendix A](https://restservice.epri.com/publicdownload/000000000001022075/0/Product)
 describes equipment and plant analyses for comparing fuel alternatives.
-A future reader could preserve a workbook, identify its digest and sheet ranges,
+A future adapter could preserve a workbook, identify its digest and sheet ranges,
 declare equipment correspondences, and record reported performance, maintenance, emissions, and cost measures.
 A workbook alone may leave equations, execution options, and solver status unavailable.
 Such evidence would support comparison of reported values only.
