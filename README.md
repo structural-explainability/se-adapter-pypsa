@@ -23,7 +23,8 @@ REQ: Badge only workflows with their own triggers; a workflow that runs
 [![Links](https://github.com/structural-explainability/se-adapter-pypsa/actions/workflows/links.yml/badge.svg?branch=main)](https://github.com/structural-explainability/se-adapter-pypsa/actions/workflows/links.yml)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-brightgreen.svg)](https://github.com/structural-explainability/se-adapter-pypsa/security)
 
-> Would a battery still reduce total cost if gas generation became cheaper?
+> Inspect PyPSA models, compare engineering scenarios,
+> and trace analytical results to their underlying evidence.
 
 ## PyPSA Adapter
 
