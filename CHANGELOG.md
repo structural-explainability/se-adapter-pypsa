@@ -58,8 +58,6 @@ uv self update
 uvx pup-clean@latest
 uvx pup-clean@latest --delete
 npx markdownlint-cli2 --fix
-
-npx markdownlint-cli2 --fix
 ```
 
 Required. Update GitHub Actions and
