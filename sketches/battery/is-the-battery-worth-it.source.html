@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is the battery worth it?</title>
+<style>
+/* STYLES */
+</style>
+</head>
+<body>
+<main class="viz-root">
+<span class="sk-tag">SKETCH</span>
+<h1>Is the battery worth it?</h1>
+<p class="sk-lead">A battery can store cheap power now and use it later, so less gas is burned. Whether it pays depends on the price of gas, and nobody knows that price yet.</p>
+<div class="fj-layout">
+<div class="fj-column">
+<section class="card"><h2>What the battery saves, after its cost</h2><svg id="chart" viewBox="0 0 640 300" role="img" aria-label="Savings after battery cost at each gas price" style="width:100%;font-size:13px;fill:var(--text-secondary)"></svg><p class="note">Filled: worth it. Open: not worth it. The shaded prices are the ones you allow.</p></section>
+<section class="card"><h2>What we assume</h2><div id="controls"></div></section></div>
+<div class="fj-column">
+<section class="card"><p class="sk-big" id="verdict" aria-live="polite"></p><p id="help" class="note"></p><div id="out"></div></section>
+<section class="card"><h2>Where the numbers come from</h2><p class="note">A made-up example: four hours of demand, one coal plant, one gas plant and one battery. An open-source energy model, PyPSA, computed the lowest running cost at each of 17 gas prices, with and without the battery. It describes no real plant or plan.</p></section></div></div>
+</main>
+<script>
+const DATA = /* DATA */;
+/* SCRIPTS */
+</script>
+</body>
+</html>

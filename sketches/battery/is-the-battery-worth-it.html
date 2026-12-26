@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is the battery worth it?</title>
+<style>
+/* explore.css: SE Explore visual language.
+ *
+ * Tokens follow the MathOps pages (surface, page, text, grid, series-1
+ * blue, series-2 orange) so Explore and MathOps read as one family.
+ * REQ: Green marks available user actions only. It never marks a value,
+ *      a definition or an answer as right.
+ * REQ: True and False are words with fixed marks (filled, outlined),
+ *      never green and red.
+ */
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f4f6; --page: #f9f9f9;
+  --text-primary: #191919; --text-secondary: #5f5f5f;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230; --wash: rgba(37,125,224,0.08);
+  --action: #1f883d; --action-hover: #1a7f37; --action-ink: #ffffff;
+  --action-soft: rgba(31,136,61,0.12);
+  --board: #eef1ec; --out-bg: #f1ede6;
+  --chip-bg: rgba(255,255,255,0.92); --chip-ink: #1f2328;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222222; --page: #0b0b0b;
+    --text-primary: #efefef; --text-secondary: #a3a3a3;
+    --grid: #303030; --axis: #555555; --border: rgba(255,255,255,0.12);
+    --series-1: #4a9af0; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+    --action: #2ea043; --action-hover: #3fb950; --action-ink: #ffffff;
+    --action-soft: rgba(46,160,67,0.18);
+    --board: #1d231e; --out-bg: #231f1a;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-1: #191919; --surface-2: #222222; --page: #0b0b0b;
+  --text-primary: #efefef; --text-secondary: #a3a3a3;
+  --grid: #303030; --axis: #555555; --border: rgba(255,255,255,0.12);
+  --series-1: #4a9af0; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+  --action: #2ea043; --action-hover: #3fb950; --action-ink: #ffffff;
+  --action-soft: rgba(46,160,67,0.18);
+  --board: #1d231e; --out-bg: #231f1a;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.art-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.viz-root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--page); color: var(--text-primary);
+  min-height: 100vh; padding: 20px clamp(12px, 3vw, 32px) 32px;
+  line-height: 1.5; font-size: 15px;
+}
+.viz-root > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
+h1 { font-size: clamp(26px, 4vw, 36px); margin: 4px 0 6px; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+code, pre, .mono { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
+/* WHY: Show Lean exactly as written: no ligatures turning != into ≠. */
+code, pre { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* === Header === */
+.kicker { margin: 0; display: flex; gap: 10px; color: var(--text-secondary);
+  font-size: 12px; text-transform: uppercase; letter-spacing: 0.09em; font-weight: 600; }
+.kicker span + span::before { content: "/"; margin-right: 10px; color: var(--axis); }
+.definition-used { margin: 0 0 18px; color: var(--text-secondary); font-size: 16px; max-width: 760px; }
+
+/* === Layout === */
+/* WHY: The answer sits under the puzzle, so a participant can move a piece
+ *      and answer without scrolling; the definition gets the wide column
+ *      so its Lean reads line for line beside the English. */
+.layout { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  grid-template-areas: "puzzle definition" "answer definition"; gap: 14px 18px; align-items: start; }
+.stage { grid-area: puzzle; }
+.definition { grid-area: definition; }
+.answer { grid-area: answer; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "puzzle" "definition" "answer"; }
+}
+.stage, .card, .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; }
+.stage { padding: 14px 16px; }
+.card { padding: 14px 16px; }
+.hint { margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; text-align: center; }
+
+/* === Puzzle: a wooden board with four cut-outs === */
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.chooser { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); }
+.chooser select { font: inherit; font-size: 15px; color: var(--text-primary); background: var(--surface-1);
+  border: 1.5px solid var(--action); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.chooser select:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.puzzle-svg { width: 100%; height: auto; display: block; user-select: none; }
+.board { fill: #d8b47e; stroke: #a8875a; stroke-width: 2; }
+.out-area {
+  fill: #c9e2ee;
+  stroke: #83acbf;
+  stroke-width: 1.5;
+}
+.area-label {
+  fill: #284e63;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.recess-outline { fill: none; stroke: #6e5232; stroke-width: 3; }
+.recess-fill { fill: #a9844f; }
+
+.recess.empty .recess-fill {
+  fill: #896134;
+}
+.recess { outline: none; }
+/* WHY: An empty cut-out is a place the participant can put a piece back. */
+.recess.empty { cursor: pointer; }
+.recess.empty .recess-outline {
+  stroke: #5e401f;
+  stroke-width: 6;
+}
+.recess:focus-visible .recess-outline { stroke: var(--series-1); stroke-width: 4; stroke-dasharray: none; }
+.piece, .piece-label { transform-box: view-box; transform-origin: 0 0;
+  transition: transform 320ms cubic-bezier(.2,.8,.3,1); }
+.piece { cursor: pointer; outline: none; }
+
+.piece.out {
+  filter: drop-shadow(4px 5px 3px rgba(35, 45, 55, 0.32));
+}
+/* WHY: Green outlines what can be clicked. The outline sits under the fill,
+ *      so only its outer edge shows, even for shapes made of several parts. */
+.piece-outline { fill: var(--action); stroke: var(--action); stroke-width: 3.5; }
+.piece:hover .piece-outline { stroke-width: 6; }
+.piece:focus-visible .piece-outline { fill: var(--series-1); stroke: var(--series-1); stroke-width: 7; }
+.peg { fill: #f1dfbf; stroke: #a8875a; stroke-width: 1.5; }
+.piece-label { pointer-events: none; }
+.piece-label rect { fill: var(--chip-bg); stroke: rgba(20,30,40,0.25); }
+.piece-label text { fill: var(--chip-ink); font-size: 12.5px; font-weight: 600; }
+
+/* === Values: True filled, False outlined; never green or red === */
+.value { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 10px; border-radius: 999px;
+  border: 1.5px solid var(--text-primary); min-width: 58px; text-align: center; }
+.value-true { background: var(--text-primary); color: var(--page); }
+.value-false { background: transparent; color: var(--text-primary); }
+
+/* === Definition === */
+.def-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr) 64px;
+  gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--grid); }
+.def-columns { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.def-head { border-top: 0; font-weight: 600; }
+.def-en { font-size: 15.5px; }
+/* WHY: Lean may wrap at a space on narrow screens, never inside a name. */
+.def-lean { font-size: 13.5px; color: var(--text-primary); white-space: pre-wrap; word-break: keep-all; overflow-wrap: normal; }
+.def-lean.indent { padding-left: 2ch; }
+.def-value { justify-self: end; }
+@media (max-width: 560px) {
+  .def-row { grid-template-columns: minmax(0, 1fr) 64px; row-gap: 2px; }
+  .def-row .def-lean { grid-column: 1; grid-row: 2; }
+  .def-columns > span:first-child { display: none; }
+}
+
+/* === Answer: green means "you can do this" === */
+.prompt { margin: 0 0 10px; font-size: 17px; font-weight: 600; text-align: center; }
+.choices { display: flex; gap: 12px; justify-content: center; }
+button { font: inherit; cursor: pointer; border-radius: 6px; }
+.choice { min-width: 110px; padding: 7px 18px; font-weight: 600; font-size: 16px;
+  background: var(--surface-1); color: var(--action); border: 1.5px solid var(--action); }
+.choice:hover { background: var(--action-soft); }
+.choice.chosen { background: var(--action); color: var(--action-ink); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.result { margin: 14px 0 0; min-height: 1.5em; font-size: 16px; text-align: center; }
+
+/* === Panels === */
+.panel { margin-top: 14px; padding: 10px 16px; }
+.panel summary { cursor: pointer; font-weight: 600; }
+
+/* === Reading Lean: paired Lean and English blocks === */
+
+.lean-guide {
+  margin: 12px 0;
+}
+
+.lean-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.lean-guide dl {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.lean-guide dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--wash);
+  border-left: 4px solid var(--series-1);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.lean-guide dt {
+  font-weight: 600;
+}
+
+.lean-guide dd {
+  margin: 0;
+}
+
+.lean-guide code {
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .lean-guide dl > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
+.note { color: var(--text-secondary); font-size: 13.5px; margin: 8px 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 14px; }
+th, td { text-align: center; padding: 4px 10px; border-bottom: 1px solid var(--grid); }
+thead th { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+.truth .every { border-left: 2px solid var(--grid); }
+.truth tr.current td { background: var(--wash); }
+.truth tr.current td:first-child { box-shadow: inset 3px 0 0 var(--series-1); }
+.step pre, dialog.lean-file pre { margin: 6px 0; padding: 10px 12px; background: var(--surface-2); border-radius: 6px; overflow-x: auto; font-size: 13.5px; }
+.source { margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+.source summary { cursor: pointer; font-size: 13px; }
+.source p { margin: 2px 0; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .piece, .piece-label { transition: none; }
+}
+
+/* === Lean file: the ⓘ button and its dialog === */
+.lean-head { display: inline-flex; align-items: center; gap: 0.4rem; }
+.info {
+  display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; padding: 0;
+  font: 700 0.85rem/1 Georgia, "Times New Roman", serif; text-transform: none;
+  color: var(--action); background: none; border: 1.5px solid var(--action);
+  border-radius: 999px; cursor: pointer;
+}
+.info:hover, .info:focus-visible { background: var(--action); color: var(--action-ink); }
+dialog.lean-file {
+  width: min(52rem, calc(100vw - 2rem)); max-height: calc(100vh - 3rem);
+  padding: 1rem 1.25rem; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 12px;
+}
+dialog.lean-file::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.dialog-head h2 { margin: 0; font-size: 1.1rem; }
+.close {
+  font: inherit; padding: 0.3rem 0.9rem; cursor: pointer; color: var(--action);
+  background: none; border: 1.5px solid var(--action); border-radius: 8px;
+}
+.close:hover, .close:focus-visible { background: var(--action); color: var(--action-ink); }
+dialog.lean-file pre { overflow-x: auto; }
+
+/* === The Lean, step by step === */
+.step { padding: 0.75rem 0; border-top: 1px solid var(--grid); }
+.step:first-of-type { border-top: none; }
+.step-number { margin: 0; font-size: 0.8rem; color: var(--text-secondary); }
+.step h2 { margin: 0.15rem 0 0.4rem; font-size: 1.05rem; }
+.prop-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  gap: 0.75rem; align-items: center; padding: 0.35rem 0; border-top: 1px solid var(--border);
+}
+.prop-row code { word-break: keep-all; }
+.note .value { margin-left: 0.25rem; }
+
+/* === The Lean column: off until the reader says Yes === */
+.definition:not(.show-lean) .def-lean,
+.definition:not(.show-lean) .lean-head { display: none; }
+.definition:not(.show-lean) .def-row { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* === Yes (green, the encouraged choice) and No (quiet) === */
+.learn-question { font-weight: 600; margin-top: 14px !important; }
+.learn-choices { display: flex; gap: 10px; margin: 4px 0 8px; }
+.learn-yes, .learn-no { font: inherit; font-size: 15px; font-weight: 600; padding: 6px 22px; border-radius: 8px; cursor: pointer; }
+.learn-yes { color: var(--action-ink); background: var(--action); border: 1.5px solid var(--action); }
+.learn-yes:hover, .learn-yes:focus-visible { background: var(--action-hover); border-color: var(--action-hover); }
+.learn-no { color: var(--text-secondary); background: none; border: 1.5px solid var(--axis); }
+.learn-no:hover, .learn-no:focus-visible { color: var(--text-primary); border-color: var(--text-secondary); }
+.learn-yes[aria-pressed="true"], .learn-no[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--grid); }
+.learn-note { color: var(--text-secondary); font-size: 14px !important; }
+.panel[hidden], .step [hidden] { display: none; }
+
+/* === Introducing Lean === */
+.lean-intro { margin-top: 10px; }
+.lean-intro p { max-width: 760px; margin: 0 0 8px; font-size: 16px; line-height: 1.55; }
+.file-row { display: flex; align-items: center; gap: 0.5rem; margin: 6px 0 4px; font-size: 14px; }
+
+/* === Light / dark / system toggle === */
+.top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.top-row .kicker { margin: 0; }
+
+.reference-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+.reference-links a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reference-links a:hover {
+  text-decoration-thickness: 2px;
+}
+.theme-toggle {
+  font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; cursor: pointer; white-space: nowrap;
+  color: var(--action); background: none; border: 1.5px solid var(--action); border-radius: 999px;
+}
+.theme-toggle:hover, .theme-toggle:focus-visible { background: var(--action); color: var(--action-ink); }
+
+/* === FP2 to FP7: the steps below the activity === */
+.lead { margin: -8px 0 18px; font-size: 16px; max-width: 760px; }
+.lesson { padding: 6px 16px 12px; }
+.lesson .step:first-child { border-top: none; }
+.join {
+  font: inherit; font-size: 15px; font-weight: 600; padding: 6px 18px; border-radius: 8px; cursor: pointer;
+  color: var(--action-ink); background: var(--action); border: 1.5px solid var(--action);
+}
+.join:hover, .join:focus-visible { background: var(--action-hover); border-color: var(--action-hover); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.pair pre { margin: 0; }
+.hl { background: var(--wash); border-radius: 3px; }
+.blank { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.values code { margin-left: 0.4rem; }
+.reasoning { margin: 4px 0; font-size: 15.5px; }
+
+/* === Back and next === */
+.series { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; font-weight: 600; }
+.series a { color: var(--action); text-decoration: none; border: 1.5px solid var(--action); border-radius: 8px; padding: 6px 14px; }
+.series a:hover, .series a:focus-visible { background: var(--action); color: var(--action-ink); }
+.learn-yes { text-decoration: none; display: inline-block; }
+
+/* === Hundred Pieces === */
+.story { color: var(--text-primary); }
+.hp-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px 18px; align-items: start; }
+.hp-layout .stage, .hp-layout .answer { grid-area: auto; }
+.hp-layout .stage { position: sticky; top: 8px; }
+.hp-side { display: grid; gap: 12px; }
+.hp-side .lead { margin: 4px 0 0; font-size: 15px; }
+@media (max-width: 900px) { .hp-layout .stage { position: static; } }
+@media (max-width: 900px) { .hp-layout { grid-template-columns: minmax(0, 1fr); } }
+.hp-layout .choices { flex-wrap: wrap; }
+.hp-layout .choice { min-width: 92px; }
+.hp-slot { fill: #a9844f; stroke: #6e5232; stroke-width: 1; }
+.hp-edge { fill: none; stroke: rgb(0 0 0 / 0.28); stroke-width: 0.8; }
+.hp-lost path { fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-dasharray: 5 4; }
+.hp-note { fill: var(--text-secondary); font-size: 13px; }
+/* WHY: Blue outlines the collection a definition reasons about; green stays
+ *      for what the participant can press. */
+.hp-highlight path { fill: none; stroke: var(--series-1); stroke-width: 2.6; }
+.hp-dim { opacity: 0.28; }
+.hp-defs h2 { margin-top: 4px; }
+.hp-def-grid { display: grid; gap: 12px; }
+.hp-def { background: var(--surface-1); }
+.hp-def.showing { box-shadow: inset 0 0 0 2px var(--series-1); }
+.hp-def h3 { margin: 0 0 4px; font-size: 16px; }
+.hp-english { margin: 0 0 8px; font-size: 15.5px; }
+.hp-count-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.hp-count { font-weight: 600; }
+.show { font: inherit; font-size: 13.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px;
+  color: var(--action); background: none; border: 1.5px solid var(--action); }
+.show:hover, .show:focus-visible, .show[aria-pressed="true"] { background: var(--action); color: var(--action-ink); }
+.prompt.small { font-size: 15px; }
+.same-board { font-size: 14.5px; }
+.lesson-title { font-size: 17px; margin: 8px 0 0; }
+.truth td.left { text-align: left; }
+
+/* === Footer: the project on GitHub === */
+/* WHY: On a short page the footer sits at the bottom of the window, in view. */
+body { display: flex; flex-direction: column; min-height: 100vh; }
+#app { flex: 1 0 auto; min-height: 0; }
+.viz-root.site-footer { min-height: 0; padding-top: 0; padding-bottom: 12px; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-top: 12px; border-top: 1px solid var(--grid); font-size: 14px; }
+.site-footer a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--text-secondary); text-decoration: none; }
+.site-footer a:hover, .site-footer a:focus-visible { color: var(--text-primary); text-decoration: underline; }
+
+/* four-piece-jigsaw.css: added to explore.css on the Four-Piece Jigsaw Puzzle page only. */
+.fj-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px 18px; align-items: start; }
+@media (max-width: 900px) { .fj-layout { grid-template-columns: minmax(0, 1fr); } }
+.fj-layout .stage { grid-area: auto; }
+.fj-column { display: grid; gap: 14px; }
+.fj-board { touch-action: manipulation; }
+.fj-place { fill: var(--board); stroke: var(--axis); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.fj-open { cursor: pointer; } .fj-open .fj-place { stroke: var(--action); stroke-width: 2.5; }
+.fj-piece { cursor: pointer; }
+.fj-edge { fill: none; stroke: #4b3a26; stroke-width: 1.2; }
+.fj-piece:hover .fj-edge { stroke: var(--action); stroke-width: 2.5; }
+.fj-piece.selected .fj-edge { stroke: var(--series-1); stroke-width: 4; }
+.fj-board g:focus { outline: none; }
+.fj-board g:focus-visible .fj-edge, .fj-board g:focus-visible .fj-place { stroke: var(--series-1); stroke-width: 5; stroke-dasharray: none; }
+.fj-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fj-actions button { font: inherit; font-size: 14.5px; font-weight: 600; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  color: var(--action); background: var(--surface-1); border: 1.5px solid var(--action); border-radius: 8px; }
+.fj-actions button:hover { background: var(--action-soft); }
+.fj-actions button[aria-pressed="true"] { background: var(--action); color: var(--action-ink); }
+.fj-actions button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.fj-say { min-height: 1.5em; margin: 10px 0 0; color: var(--text-secondary); }
+.fj-judgment { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--grid); }
+.fj-judgment .why { grid-column: 1 / -1; font-size: 13.5px; color: var(--text-secondary); }
+.fj-judgment .waiting { color: var(--text-secondary); font-size: 13px; }
+.fj-final { margin-top: 12px; font-size: 17px; font-weight: 600; } .fj-final .why { font-weight: 400; }
+.fj-ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fj-ways figure { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.fj-ways svg { display: block; width: 100%; border: 1.5px dashed var(--axis); border-radius: 4px; background: var(--board); }
+.sk-tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--text-secondary);border:1px solid var(--axis);border-radius:99px;padding:2px 10px}
+.fj-column .card,.sk-card{background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:16px}
+.sk-lead{font-size:17px;max-width:46em;color:var(--text-secondary);margin:0 0 14px}
+.sk-pick{display:grid;gap:8px;margin:8px 0}.sk-pick button{text-align:left}
+.sk-name{font:inherit;font-family:ui-monospace,Consolas,monospace;font-size:15px;padding:8px 10px;width:100%;max-width:26em;color:var(--text-primary);background:var(--page);border:1.5px solid var(--axis);border-radius:8px}
+pre.sk{margin:12px 0 0;padding:12px;background:var(--surface-2);border-radius:8px;overflow-x:auto;font-size:14px;line-height:1.6}
+.sk-fig{display:block;width:100%;max-width:300px;margin:4px auto 10px}.sk-big{font-size:18px;font-weight:600;margin:0 0 8px}
+.sk-tries{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:10px 0}
+.sk-tries figure{margin:0;text-align:center;font-size:12.5px;color:var(--text-secondary)}.sk-tries svg{display:block;width:100%}
+.sk-tries .no{opacity:.38}.sk-tries .yes{color:var(--text-primary);font-weight:600}.sk-tries .yes svg{outline:2.5px solid var(--series-1);border-radius:4px}
+.sk-ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.sk-ways svg{display:block;width:100%;background:var(--board);border-radius:4px}
+.sk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--grid)}
+.sk-row small{grid-column:1/-1;color:var(--text-secondary);font-size:13.5px}
+.sk-range{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:8px 0}.sk-range input{width:100%;accent-color:var(--action);min-height:36px}
+.fj-actions button:disabled{opacity:.4;cursor:default}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600}
+
+</style>
+</head>
+<body>
+<main class="viz-root">
+<span class="sk-tag">SKETCH</span>
+<h1>Is the battery worth it?</h1>
+<p class="sk-lead">A battery can store cheap power now and use it later, so less gas is burned. Whether it pays depends on the price of gas, and nobody knows that price yet.</p>
+<div class="fj-layout">
+<div class="fj-column">
+<section class="card"><h2>What the battery saves, after its cost</h2><svg id="chart" viewBox="0 0 640 300" role="img" aria-label="Savings after battery cost at each gas price" style="width:100%;font-size:13px;fill:var(--text-secondary)"></svg><p class="note">Filled: worth it. Open: not worth it. The shaded prices are the ones you allow.</p></section>
+<section class="card"><h2>What we assume</h2><div id="controls"></div></section></div>
+<div class="fj-column">
+<section class="card"><p class="sk-big" id="verdict" aria-live="polite"></p><p id="help" class="note"></p><div id="out"></div></section>
+<section class="card"><h2>Where the numbers come from</h2><p class="note">A made-up example: four hours of demand, one coal plant, one gas plant and one battery. An open-source energy model, PyPSA, computed the lowest running cost at each of 17 gas prices, with and without the battery. It describes no real plant or plan.</p></section></div></div>
+</main>
+<script>
+const DATA = {
+  "20": 0.0,
+  "25": 10.0,
+  "30": 172.0,
+  "35": 334.0,
+  "40": 496.0,
+  "45": 658.0,
+  "50": 820.0,
+  "55": 982.0,
+  "60": 1144.0,
+  "65": 1306.0,
+  "70": 1468.0,
+  "75": 1630.0,
+  "80": 1792.0,
+  "85": 1954.0,
+  "90": 2116.0,
+  "95": 2278.0,
+  "100": 2440.0
+};
+const el=(t,a={},p,c)=>{const n=document.createElement(t);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);if(c!==undefined)n.textContent=c;if(p)p.appendChild(n);return n};
+const btn=(p,l,f,pressed)=>{const b=el("button",{type:"button"},p,l);b.addEventListener("click",f);if(pressed!==undefined)b.setAttribute("aria-pressed",String(pressed));return b};
+const chip=(v)=>el("span",{class:`value ${v?"value-true":"value-false"}`},null,v?"True":"False");
+
+const G=DATA,X=Object.keys(G).map(Number);const st={lo:35,hi:80,cost:1000,need:0};
+const usd=(v)=>(v<0?"−$":"$")+Math.abs(Math.round(v)).toLocaleString("en-US");
+const net=(g)=>G[g]-st.cost,ok=(g)=>net(g)>st.need;
+const W=640,H=300,L=58,B=250,x=(g)=>L+(g-20)/80*(W-L-20),y=(v)=>130-v/2600*110;
+const controls=document.getElementById("controls"),out=document.getElementById("out"),chart=document.getElementById("chart");
+function range(label,key,min,max,step,fmt,fix){const r=el("label",{class:"sk-range"},controls);el("span",{},r,label);const i=el("input",{type:"range",min,max,step},r),v=el("b",{},r);i.addEventListener("input",()=>{st[key]=+i.value;fix&&fix();render()});return()=>{i.value=st[key];v.textContent=fmt(st[key])}}
+const sync=[range("Lowest gas price","lo",20,100,5,usd,()=>{st.hi=Math.max(st.hi,st.lo)}),range("Highest gas price","hi",20,100,5,usd,()=>{st.lo=Math.min(st.lo,st.hi)}),range("Battery cost","cost",200,2200,100,usd),range("Worth it means more than","need",0,500,100,usd)];
+function render(){sync.forEach(f=>f());const inR=X.filter(g=>g>=st.lo&&g<=st.hi),yes=inR.filter(ok),all=yes.length===inR.length,some=yes.length>0;
+ const line=X.map(g=>`${x(g)},${y(net(g))}`).join(" ");
+ chart.innerHTML=`<rect x="${x(st.lo)-7}" y="14" width="${x(st.hi)-x(st.lo)+14}" height="${B-14}" rx="6" fill="var(--wash)"/>`+[-2000,-1000,0,1000,2000].map(v=>`<line x1="${L}" x2="${W-14}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v?"grid":"axis"})"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${usd(v)}</text>`).join("")+(st.need?`<line x1="${L}" x2="${W-14}" y1="${y(st.need)}" y2="${y(st.need)}" stroke="var(--text-secondary)" stroke-dasharray="5 4"/>`:"")+[20,40,60,80,100].map(g=>`<text x="${x(g)}" y="${B+20}" text-anchor="middle">$${g}</text>`).join("")+`<text x="${(L+W)/2}" y="${B+42}" text-anchor="middle">Gas price (per MWh)</text><polyline points="${line}" fill="none" stroke="var(--text-secondary)" stroke-width="1.5"/>`+X.map(g=>{const a=inR.includes(g);return `<circle cx="${x(g)}" cy="${y(net(g))}" r="${a?6.5:3.5}" fill="${ok(g)?"var(--series-1)":"var(--surface-1)"}" stroke="${ok(g)?"var(--series-1)":"var(--text-primary)"}" stroke-width="2" opacity="${a?1:.45}"><title>Gas ${usd(g)}: ${usd(net(g))}</title></circle>`}).join("");
+ out.replaceChildren();const row=(t,v,why)=>{const r=el("div",{class:"sk-row"},out);el("span",{},r,t);r.appendChild(chip(v));if(why)el("small",{},r,why)};
+ const no=inR.filter(g=>!ok(g));
+ row("For all gas prices you allow, the battery is worth it",all,all?null:`At ${usd(no[no.length-1])} it is not: ${usd(net(no[no.length-1]))}.`);
+ row("There exists at least one gas price you allow where it is worth it",some,some?`At ${usd(yes[yes.length-1])}: ${usd(net(yes[yes.length-1]))}.`:null);
+ const f=X.find(ok);document.getElementById("verdict").textContent=all?"Settled: worth it at every price you allow. You do not need to know which price will happen.":!some?"Settled: not worth it at any price you allow. You do not need to know which price will happen.":"Not settled. The answer depends on which price happens.";
+ document.getElementById("help").textContent=!all&&some?`What would settle it: evidence that gas will stay at ${usd(f)} or more, or at ${usd(f-5)} or less.`:"Change what you allow, what the battery costs, or what “worth it” means. Does the answer hold?"}
+render();
+
+</script>
+</body>
+</html>

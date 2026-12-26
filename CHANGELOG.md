@@ -11,6 +11,15 @@ and this project adheres to **[Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+### Planned
+
+- Incoporate new sketches
+
+### Added
+
+- Added new folder sketches/battery/, with
+  "Is the battery worth it?"
+
 ---
 
 ## [0.1.0] - 2026-12-20
@@ -58,6 +67,11 @@ uv self update
 uvx pup-clean@latest
 uvx pup-clean@latest --delete
 npx markdownlint-cli2 --fix
+
+# check complexity; no output is good C or below is good
+uvx radon cc src -s -a -n C
+uvx radon cc src -s -a
+uvx radon mi src -s
 ```
 
 Required. Update GitHub Actions and
